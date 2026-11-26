@@ -1,0 +1,39 @@
+alias: mage-vl-4b
+display_name: Mage-VL-4B
+model:
+  repo_id: sahilchachra/Mage-VL-AWQ
+  revision: 701f798e3b8410aaa1568715f6a08af09174ea1f
+  path: checkpoints/sahilchachra-Mage-VL-AWQ
+  trtllm_support: custom
+  quantization: awq-w4a16-compressed-tensors
+backend:
+  name: tensorrt_llm
+  model_module: microformer.models.mage_vl_4b.modeling_mage_vl
+  environment:
+    TRTLLM_SKIP_KV_CACHE_ESTIMATION: "1"
+    TLLM_LOAD_WEIGHTS_NUM_WORKERS: "1"
+  options:
+    trust_remote_code: true
+    checkpoint_format: HF
+    max_batch_size: 1
+    max_input_len: 1024
+    max_seq_len: 1024
+    max_num_tokens: 1024
+    kv_cache_config:
+      enable_block_reuse: false
+      max_tokens: 1024
+  processor_options:
+    min_pixels: 200704
+    max_pixels: 200704
+generation:
+  max_new_tokens: 128
+  temperature: 0.0
+  top_p: 0.8
+  top_k: 20
+  repetition_penalty: 1.0
+  no_repeat_ngram_size: 0
+api:
+  model_id: mage-vl-4b
+  streaming: true
+  max_request_bytes: 16777216
+processor_factory: microformer.models.mage_vl_4b.processing_mage_vl:MageVLChatInputProcessor

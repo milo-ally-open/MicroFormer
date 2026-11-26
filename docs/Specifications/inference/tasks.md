@@ -57,6 +57,7 @@
 
 - [x] **T-38 将模型 API 鉴权收敛至 Python FastAPI（已撤除）** — 历史交付为 Bearer API Key、tenant 限流及 Live HMAC 句柄；后续按精简服务范围移除此能力，当前行为见 REQ-23。
 - [x] **T-39 从仓库移除 Go Gateway** — 范围：Go 服务及独立集成测试、Gateway Docker 部署、专属 GitHub Actions、Gateway 规格与操作文档、架构说明；交付：FastAPI 是仓库唯一模型 API 服务入口，控制面由独立项目实现；不再保留 Gateway 的可执行代码、部署或发布路径；状态：完成；源码、测试、容器与工作流文件已删除，活跃 README／教程／测试说明已同步。
+- [x] **T-40 统一双模型的 Transformers 风格目录并接入 TRT-LLM** — 范围：Qwen3-VL-2B 与 Mage-VL-4B 模型包、示例和依赖说明；交付：每个模型目录提供 `configuration_*.py`、`modular_*.py`、`modeling_*.py`、`processing_*.py`、`model.yml`、`README.md`、`example.py`；Mage TRT-LLM 注册／权重适配保留于 `modeling_mage_vl.py`，Qwen 使用 TRT-LLM 原生模型；依赖：T-39；状态：完成。WSL TRT-LLM 1.3.0、RTX 4060 Laptop 实机运行双模型各自 `example.py` 的文字与 `test.jpg` 图片输入均成功；`compileall`、manifest YAML 解析与 `git diff --check` 通过，详细结果见下方 2026-11-27 验收表。
 
 ## 本次验收纪录
 
@@ -86,3 +87,70 @@
 | 真实模型经旧代理端到端 | 历史功能验收；当前不适用 | 旧版逐模型验收曾记录 Qwen SSE 31 个文字 chunk；Mage 图片 SSE 8 个文字 chunk、视频上传／理解 25.91 秒。该代理现已删除，这些结果不能代表当前直连 FastAPI 的端到端验收。性能样本不构成容量基线或 SLA。 |
 | Go Gateway 双模型能力测试 | 历史记录；测试与实现已删除 | 精简前曾在 Windows Go toolchain 执行 Gateway mock 测试并通过；不再作为当前仓库的构建、部署或验收入口。 |
 | REQ-14 Qwen3 tool calling | Inference 本地模型验收通过；旧代理验证仅作历史记录 | 固定 snapshot 的 `/v1/chat/completions` 非流式工具调用完成客户端执行和 tool result 往返；SSE 返回 `finish_reason=tool_calls` 与标准 `delta.tool_calls`。旧 Gateway 可执行文件曾受 Windows Application Control 阻止启动；当前调用入口为 FastAPI。 |
+
+## 2026-11-27 标准模型包与 TensorRT-LLM 示例验收
+
+按约定将两个模型目录整理为 Transformers 风格的 `configuration_*.py`、`modular_*.py`、`modeling_*.py`、`processing_*.py`，并保留 `model.yml`、`README.md`、`example.py` 和 Python 包入口。Mage 的 TensorRT-LLM 注册、文本主干组装、视觉模块接入及权重映射集中在 `modeling_mage_vl.py`；其视觉实现和配置来自模型目录内的本地模块。Qwen3 的本地建模文件以 Transformers 5.5.4 为基准；manifest 仍使用 TensorRT-LLM 原生 Qwen3-VL PyTorch 实现。
+
+验收环境：WSL Ubuntu 24.04，conda `trtllm-1.3.0`，Python 3.12.16、TensorRT-LLM 1.3.0、PyTorch 2.14.0+cu132、Transformers 5.5.4、RTX 4060 Laptop 8 GiB。四次运行均从仓库根目录执行对应 `python -m microformer.models.<model>.example`，并设置 `CUDA_HOME=/usr/local/cuda-13.4`、`PYTHONPATH="$PWD/src"`、`HWLOC_COMPONENTS=-gl`。图片测试时临时取消注释该模型的 `/mnt/e/workspace/MicroFormer/test.jpg` 路径，完成后恢复为 `IMAGE_PATH = None`。
+
+| 示例 | 结果 | 实机观测 |
+|---|---|---|
+| Qwen3-VL-2B 文字 | 通过，退出码 0 | TRT-LLM 加载 624/624 项，KV cache 为 4096 tokens（约 0.44 GiB），生成了中文自我介绍及英文回答。 |
+| Qwen3-VL-2B 图片 | 通过，退出码 0 | 加载 539/539 与 624/624 项；图片输入生成了体育评论员、球场和英格兰对阿根廷比分的描述。 |
+| Mage-VL-4B 文字 | 通过，退出码 0 | 自定义 TRT provider 加载 800/800 项，KV cache 为 1024 tokens（约 0.14 GiB），生成中文回复。 |
+| Mage-VL-4B 图片 | 通过，退出码 0 | 自定义 TRT provider 加载 800/800 项，图文输入生成“图片中展示了一个体育评论员小组”的回答。 |
+| 模型文件语法与配置 | 通过 | 两个模型目录 `compileall`、两个 `model.yml` YAML 解析通过；图片路径已恢复为注释状态。 |
+
+运行均使用 TensorRT-LLM PyTorch backend，没有构建 TensorRT engine。日志中的 torchao C++ 扩展版本提示、`torch_dtype` / `use_fast` 弃用提示、Mage 本地模型的 `auto_docstring` 配置提示以及 WSL 上 CUDA CC/NVLE 查询提示未阻止上述调用。 |
+
+## 2026-11-26 模型 Test 和 Bench 迁移验收
+
+验证环境为 WSL Ubuntu 24.04、Python 3.12、PyTorch 2.14.1+cu126、Transformers 5.19.0 和 RTX 4060 Laptop。测试从仓库根目录执行，使用已下载的 checkpoint，产物写入 `/tmp/microformer-checks.Fx39ZeGr/`。
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| Qwen3 图文对照和计时 | 通过 | `python tests/qwen3_vl_2b/baseline/test.py` 与 `python tests/qwen3_vl_2b/baseline/bench.py`，均传入 `--artifacts-dir /tmp/microformer-checks.Fx39ZeGr` 并以 0 退出。Test 生成 64 个 token，Bench 预热、三次计时和额外 trace 采集的 token 全部一致。两份 trace 的 JSON 均包含 profiling 事件，分析脚本成功汇总实际基线报告。 |
+| Qwen3 TensorRT-LLM 接口和报告 | 替身运行通过，实机阻塞 | 通过真实模型 Processor 和仓库 Backend 调用替身 LLM，验证采样上限、逐 token 通过及失败、旧参照拒绝、计时与 trace 顺序、JSON/CSV/XLSX、非流式 token ID 和原 API 流式增量。`python tests/qwen3_vl_2b/enhanced/test.py --no-profile --artifacts-dir /tmp/microformer-checks.Fx39ZeGr` 实际尝试退出码为 1，环境缺少 `tensorrt_llm`。 |
+| Mage 视频对照和计时 | GPU Test 通过，Bench 流程检查通过 | `python tests/mage_vl_4b/baseline/test.py --artifacts-dir /tmp/microformer-checks.Fx39ZeGr` 退出码为 0，16 个采样帧的首个 8 帧窗口生成 7 个 token，并写出包含 profiling 事件的 trace。单次带 profiler 的请求耗时约四分钟，实机 Bench 在加载权重时主动中止。使用本次 Test 的实测 token 验证了 Bench 的五次调用、正式计时样本、逐 token 比对和汇总。 |
+| Mage TensorRT-LLM 能力检查 | 当时阻塞；现已通过实机 smoke | provider 实现前，上述 enhanced Test/Bench 因缺少本地 provider 在加载前退出；后续 TRT-LLM 1.3 PyTorch backend 结果见下方记录。 |
+
+## 2026-11-26 Mage-VL-AWQ Transformers 服务 smoke（历史记录）
+
+本节记录较早的 Transformers-only 验证；当前模型 manifest 已切换到 TensorRT-LLM，最新结果见下方 TRT-LLM smoke。
+
+验证使用已下载的 `checkpoints/sahilchachra-Mage-VL-AWQ`，未连接 Hub、未转换权重、未构建 TensorRT engine，也未使用 Docker。WSL conda 环境为 `trtllm-1.3.0`、Python 3.12.16、PyTorch 2.14.0+cu132、Transformers 5.5.4、`compressed-tensors` 0.20.1；pip 依赖检查通过。该 checkpoint 的 AWQ W4A16 权重由 Transformers 加载。
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| 模型包预检 | 通过 | `microformer list` 和 `microformer validate --model mage-vl-4b`；manifest 选择 Transformers backend 与本地 AWQ checkpoint。 |
+| 示例脚本 | 通过 | `python -m microformer.models.mage_vl_4b.example` 在本地模型上完成短文本生成。 |
+| FastAPI 冷启动与信任配置 | 通过 | `microformer serve --model mage-vl-4b --host 127.0.0.1 --port 8013`；自定义 `MageVLProcessor` 的嵌套 AutoTokenizer/AutoConfig 加载不再停在 `trust_remote_code` 交互提示，进程输出 `Application startup complete`。本次冷加载权重约 110 秒。 |
+| Health 与文本 SSE | 通过 | `GET /health` 返回 200、`backend=transformers`、`model=mage-vl-4b`、`quantization=awq-w4a16-compressed-tensors`；`POST /v1/chat/completions` 流式请求返回中文增量、usage 和 `[DONE]`。 |
+| 图片理解 API | 通过 | 通过同一 Uvicorn 服务将仓库根目录 `test.jpg` 作为 `data:image/jpeg;base64,...` 传给 `/v1/chat/completions`，返回 HTTP 200，生成“这张图片展示了一个体育评论员小组正在评论一场足球”，usage 为 prompt 538 / completion 12 tokens。 |
+| 服务关闭 | 通过 | 用 Ctrl+C 正常触发 FastAPI shutdown，进程退出码 0。 |
+
+启动过程中的 torchao C++ 扩展版本提示及 checkpoint 的 `cache_position` 兼容性提示没有阻止本次生成；视频能力未纳入本次 smoke。
+
+## 2026-11-26 Mage-VL-AWQ TensorRT-LLM 1.3 PyTorch backend smoke
+
+验证在 WSL Ubuntu 24.04 的 `trtllm-1.3.0` conda 环境中执行：Python 3.12.16、TensorRT-LLM 1.3.0、PyTorch 2.14.0+cu132、Transformers 5.5.4、`compressed-tensors` 0.20.1、RTX 4060 8 GiB。使用本地 `checkpoints/sahilchachra-Mage-VL-AWQ`，通过 TRT-LLM PyTorch backend 推理，没有生成 TensorRT engine。该 WSL 实例约有 7.6 GiB 主存上限；`model.yml` 将 `TLLM_LOAD_WEIGHTS_NUM_WORKERS` 设为 `1`，权重装载约 2 分 32 秒，避免先前并发解包时 worker 占用 6.9 GiB 后被 OOM killer 终止。checkpoint 内的 `hf_quant_config.json` 提供 TRT-LLM 1.3 可读的 AWQ W4A16、group size 128 元数据；原始 `config.json` 和权重文件未改写。
+
+启动命令：
+
+```bash
+conda activate trtllm-1.3.0
+export CUDA_HOME=/usr/local/cuda-13.4
+export PYTHONPATH="$PWD/src"
+export HWLOC_COMPONENTS=-gl
+python -m microformer.launcher serve --model mage-vl-4b --host 127.0.0.1 --port 8013
+```
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| Provider 与量化权重映射 | 通过 | out-of-tree `MageVLForConditionalGeneration` 在 TRT 注册成功；单层压缩 INT4 权重映射到 TRT W4A16 线性层成功。完整加载进度到 800/800。 |
+| 服务启动与 warmup | 通过 | 日志显示 `Using LLM with PyTorch backend`、KV cache 1024 token 约 0.14 GiB，最后输出 `Application startup complete` 和 `Uvicorn running on http://127.0.0.1:8013`。 |
+| 模型包 `example.py` | 通过 | 默认纯文本入口独立调用 `tensorrt_llm.LLM`，冷加载后生成中文文本并以退出码 0 完成。 |
+| Health 与文本生成 | 通过 | `GET /health` 返回 200，`backend=tensorrt_llm`；文本 `POST /v1/chat/completions` 返回 200，生成 8 个 token。 |
+| 图片理解 | 通过 | 将仓库根目录 `test.jpg` 以 `data:image/jpeg;base64,...` 输入同一 API，返回 200；16-token 回答正确描述出体育场足球直播场景。 |
+| 进程清理 | 通过 | 停止本次临时服务并清理由该 TRT 启动产生的 MPI worker；未触碰此前已存在的 MPI 进程。 |

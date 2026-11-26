@@ -7,12 +7,11 @@
 | 需求 | 首选文档 | 内容 |
 | --- | --- | --- |
 | 了解项目并启动服务 | [根 README](../README.md) | 项目边界、已登记模型、安装、启动和文档入口 |
-| 从 Hugging Face 接入一个新模型 | [新模型接入流程](../TUTORIAL.md) | 固定 revision、下载快照、模型包目录、依赖、配置、Runtime 及分层验收 |
-| 贡献代码或修改文档 | [仓库维护约定](../AGENTS.md) | 架构边界、注释和文档写法、验证证据与安全要求 |
+| 配置 TRT-LLM 并运行模型 | [TensorRT-LLM 接入与运行教程](../TUTORIAL_TRT.md) | 环境准备、模型 YAML、Python 示例、API 服务和 profile |
+| 从 Hugging Face 接入一个新模型 | [新模型接入流程](../TUTORIAL.md) | 固定 revision、下载快照、模型包目录、依赖、配置、TensorRT-LLM Backend 及模型验收 |
 | 直接运行 Python 推理 API | [Inference README](../src/microformer/README.md) | FastAPI、模型插件、安装和服务端用法 |
 | 查看当前 CI/CD 和 Runner 边界 | [CI/CD 架构与操作说明](Operations/CI_CD_Runner_Architecture_Plan.md) | Python CPU 校验、GitHub Release 制品、手动 GPU 验收及未来共享 Runner 边界 |
-| 运行模型组件、性能或端到端验收 | 对应模型的 `tests/<model_name>/README.md` | 该模型的测试前置条件、运行命令、产物和验收要求；入口链接见根目录 README |
-| 部署实时媒体 sidecar | [MediaMTX README](../deploy/mediamtx/README.md) | 独立部署、回调配置和模型网络端点的对应关系 |
+| 运行当前模型示例与 profile | [TensorRT-LLM 接入与运行教程](../TUTORIAL_TRT.md) | 模型 smoke 脚本、Transformers/TRT-LLM profile 脚本和 TensorBoard 用法 |
 
 ## 设计与接口规格
 
@@ -20,18 +19,9 @@
 
 | 子系统 | 设计文档 | 适用范围 |
 | --- | --- | --- |
-| Inference | [提案](Specifications/inference/proposal.md)、[技术设计](Specifications/inference/design.md)、[接口规格](Specifications/inference/spec.md)、[实施记录](Specifications/inference/tasks.md) | Engine、模型 Runtime、API 契约和能力声明；新模型接入按根目录 [流程文档](../TUTORIAL.md) 执行 |
+| Inference | [当前 TRT-LLM 接入与运行说明](../TUTORIAL_TRT.md)、[历史实现提案](Specifications/inference/proposal.md)、[历史技术设计](Specifications/inference/design.md)、[接口规格](Specifications/inference/spec.md)、[实施记录](Specifications/inference/tasks.md) | 当前项目由 API、TensorRT-LLM backend 和模型包三层组成；历史规格记录旧 Engine/Processors 路径与当时验收，不作为当前实现要求 |
 
 这些规格包含历史方案和阶段性验收记录。它们解释决策与当时的验证结果，不自动代表当前实现；涉及端口、字段、能力和限制时，先核对当前代码与 YAML。历史测试结果应保留其模型 revision、硬件、配置和采集日期，不要当作当前性能承诺。
-
-## 实测分析
-
-| 模型 | 报告 | 证据表 |
-| --- | --- | --- |
-| Qwen3-VL-2B | [analysis.md](../analysis/qwen3_vl_2b/analysis.md) | [analysis.xlsx](../analysis/qwen3_vl_2b/analysis.xlsx) |
-| Mage-VL-4B | [analysis.md](../analysis/mage_vl_4b/analysis.md) | [analysis.xlsx](../analysis/mage_vl_4b/analysis.xlsx) |
-
-Markdown 报告说明问题、解决方案和效果；XLSX 保存由脚本产生的原始数值证据。报告中的历史实验、被撤销的实现和当前可用能力应明确区分。
 
 ## 维护约定
 

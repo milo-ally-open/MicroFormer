@@ -1,57 +1,35 @@
-# Mage-VL-4B 模型实现
-
-本文说明 Mage-VL-4B 在 MicroFormer 中的模型实现边界。通用接入步骤见仓库根目录 [TUTORIAL.md](../../../../TUTORIAL.md)；模型级手动测试见 [tests/mage_vl_4b/README.md](../../../../tests/mage_vl_4b/README.md)。
-
-## 模型身份与能力
+# Mage-VL-4B 模型包
 
 | 项目 | 当前值 |
 | --- | --- |
-| Hugging Face 仓库 | `microsoft/Mage-VL` |
-| 固定 revision | `d88b153285f1633a61b2f693c59c8576693af185` |
-| Inference/API alias | `mage-vl-4b` |
-| 已声明输入 | 图片；视频文件与 Live 视频由相应 API 路径处理 |
-| 已声明输出 | 流式文本增量 |
-| 已声明能力 | 图片聊天、视频上传、Live 视频 |
-| 未声明能力 | Tool Calling |
+| Hugging Face 仓库 | `sahilchachra/Mage-VL-AWQ` |
+| 固定 revision | `701f798e3b8410aaa1568715f6a08af09174ea1f` |
+| API model ID | `mage-vl-4b` |
+| 推理后端 | TensorRT-LLM 1.3.0 PyTorch backend |
+| 权重量化 | AWQ W4A16 (`compressed-tensors`) |
+| 本地权重 | `model.yml` 中的 `model.path` |
 
-能力声明以 [`profiles/model.yml`](profiles/model.yml) 为准。`microsoft/Mage-VL` 是 Hugging Face 仓库 ID；对外 API 的 `model` 值使用 `mage-vl-4b`。
+## 模型包边界
 
-## 前向结构与代码映射
+- `configuration_mage_vl.py` 显式定义 checkpoint 的 Mage 视觉配置、Qwen3 文本子配置及多模态 token 配置。
+- `modular_mage_vl.py` 从固定 checkpoint 源码整理视觉 embedding、RoPE、attention、encoder、patch merger、StreamMind gate 和完整 Transformers 模型组装；Mamba 作为可选组件延迟加载。
+- `modeling_mage_vl.py` 集中放置 TRT-LLM 模型注册、Qwen3 文本运行时组装、Mage 视觉模块接入及压缩 INT4 权重映射；视觉类和 patch-position 逻辑来自本地 modular 文件，不再动态从 checkpoint 导入模型代码。
+- `processing_mage_vl.py` 复用 TRT-LLM Qwen3-VL 的多模态请求处理，并注册本地 `MageVLConfig`；外部 Processor 继续复用 checkpoint 的聊天模板与图像预处理。
+- `model.yml` 是本地 checkpoint、TRT provider、KV/cache 限制和受限主存下的权重加载并发配置入口。
+- `example.py` 展示如何直接用 `tensorrt_llm.LLM` 调用模型；默认文本输入，取消注释图片路径即可测试图片问答。
 
-Mage-VL 将图像/视频视觉特征与文字主干结合，再由条件生成模型输出文本。图像和视频输入的处理、视觉特征、StreamMind 视频能力及文字生成分别位于模型架构辅助模块中；实际前向顺序以当前 `modeling.py`、配置和上游 checkpoint 为准。
+模型不生成 TensorRT engine 文件；这里运行的是 TensorRT-LLM PyTorch backend。checkpoint 原始 `config.json` 和 safetensors 不需要转换。TensorRT-LLM 1.3 不能直接解析此仓库的 `compressed-tensors` 量化元数据，因此 checkpoint 目录需带标准 `hf_quant_config.json`，声明等价的 AWQ W4A16 与 group size 128。Transformers 依赖固定为 5.5.4。
 
-| 路径 | 职责 |
-| --- | --- |
-| `modeling.py` | 显式装配 Mage-VL 多模态模型、视觉特征和条件生成结构。 |
-| `architecture/` | 模型配置/输出类型、图像/视频编码、多模态输入与融合、文字主干、StreamMind 和 Live session 能力。 |
-| `layers/` | Vision Embedding/Attention/RoPE/Stack、SigLIP MLP、Qwen3 文字 Attention/Norm/MLP 和 StreamMind Gate 等计算层。 |
-| `components/tokenizer.py`、`encoder.py` | Chat Template、图片/视频输入规范化、请求参数及上下文检查。 |
-| `components/model_runner.py`、`stepwise_generation.py`、`cache_manager.py` | 模型前向、Prefill/Decode、请求级 Cache 生命周期与 Engine 适配。 |
-| `components/decoder.py`、`detokenizer.py`、`adapter.py` | 输出解码、流式增量文本和 Engine 请求/响应转换。 |
-| `loader.py`、`runtime.py` | 从本地快照加载权重并将模型 Runner/Adapter 交给共用 Runtime。 |
-| `example.py` | 最小图片输入和流式文本输出示例。 |
+## 本机运行
 
-新增或改动层、组件时，更新本表并在对应源文件的 `__main__` 中维护模块级检查；模块入口必须通过 `python -m` 运行。
-
-## 配置、权重与依赖
-
-- `profiles/model.yml`：注册 alias、Runtime 工厂和已验收能力。
-- `profiles/inference.yml`：上游 repo/revision、本地权重目录、dtype、量化和推理参数。
-- `profiles/network.yml`：FastAPI 监听地址及视频媒体端点。
-- `requirements/requirements.txt`：Mage-VL 专属 Python 依赖；安装 extra 为 `mage-vl`。PyTorch/CUDA 按目标机器单独安装。
-- 权重只从固定 revision 的本地快照加载。不要将权重、缓存、私密密钥或大体积 Profile 产物加入 Git。
-
-## 运行入口
+在仓库根目录、已安装 TensorRT-LLM 的 WSL 环境运行：
 
 ```bash
-# 预检不加载权重或初始化 GPU
-microformer validate --model mage-vl-4b
-
-# 启动 FastAPI 模型服务
-microformer serve --model mage-vl-4b
-
-# 最小 Engine Client 图片流式示例
+export CUDA_HOME=/usr/local/cuda-13.4
+export PYTHONPATH="$PWD/src"
+export HWLOC_COMPONENTS=-gl
+python -m microformer.launcher validate --model mage-vl-4b
 python -m microformer.models.mage_vl_4b.example
 ```
 
-显卡可用时模型前向默认使用 CUDA；仅 CUDA 不可用时回退 CPU。视频处理、量化和 Live 推理对显存与系统依赖有额外要求，按模型配置和测试 README 准备环境。
+`example.py` 顶部可调整本地 checkpoint、生成长度、输入长度、KV cache 和图片路径。WSL 主存限制较小时，脚本会把 TRT-LLM 权重加载 worker 限为 1，以避免并发解包量化权重时耗尽主存。

@@ -39,6 +39,7 @@
 /results/
 /outputs/
 /runs/
+**/profile/
 *.log
 *.log.*
 *.pid

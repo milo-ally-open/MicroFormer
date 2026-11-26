@@ -1,0 +1,39 @@
+alias: qwen3-vl-2b
+display_name: Qwen3-VL-2B-Instruct
+model:
+  repo_id: Qwen/Qwen3-VL-2B-Instruct
+  revision: 89644892e4d85e24eaac8bacfd4f463576704203
+  path: checkpoints/Qwen3-VL-2B-Instruct-8964489
+  quantization: none
+  trtllm_support: native
+backend:
+  name: tensorrt_llm
+  model_module: microformer.models.qwen3_vl_2b.modeling_qwen3_vl
+  environment:
+    TRTLLM_SKIP_KV_CACHE_ESTIMATION: "1"
+  options:
+    # Keep the first multimodal run to one request and a bounded input.
+    # Bound the first run while leaving enough room for KV-cache blocks.
+    max_batch_size: 1
+    max_input_len: 1024
+    max_seq_len: 4096
+    max_num_tokens: 1024
+    kv_cache_config:
+      enable_block_reuse: false
+      # Match the single-request 4K sequence limit and leave VRAM for vision.
+      max_tokens: 4096
+  processor_options:
+    min_pixels: 50176
+    max_pixels: 200704
+generation:
+  max_new_tokens: 128
+  temperature: 0.0
+  top_p: 0.8
+  top_k: 20
+  repetition_penalty: 1.0
+  no_repeat_ngram_size: 0
+api:
+  model_id: qwen3-vl-2b
+  streaming: true
+  max_request_bytes: 16777216
+processor_factory: microformer.models.qwen3_vl_2b.processing_qwen3_vl:Qwen3VLInputProcessor

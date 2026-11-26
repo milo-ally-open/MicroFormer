@@ -1,70 +1,38 @@
-# Inference 服务
+# MicroFormer 服务与 API
 
-Inference 是 Python FastAPI 模型服务，负责模型加载、请求预处理、生成和 GPU 资源管理。
+MicroFormer 提供统一 HTTP API、TensorRT-LLM 推理后端和模型包。项目不维护自建 Engine、Scheduler、Worker 或 KV Cache。
 
-服务接口包括 `GET /v1/models`、`POST /v1/chat/completions`、`POST /v1/video/understanding` 和 `POST /v1/video/stream`。聊天增量输出和视频会话事件使用 SSE。
+## 请求路径
 
-## 当前模型
-
-| API model ID | 上游权重仓库 | 能力 | 模型实现 |
-| --- | --- | --- | --- |
-| `mage-vl-4b` | `microsoft/Mage-VL` | 图片聊天、视频上传、Live、文字 SSE | Transformers Runtime 与模型专属多模态处理 |
-| `qwen3-vl-2b` | `Qwen/Qwen3-VL-2B-Instruct` | 文字／图片聊天、文字 SSE | Transformers `Qwen3VLForConditionalGeneration`、`AutoProcessor`、`DynamicCache` |
-
-Qwen3-VL 的 Runner 管理逐步生成和模型所需的 MRoPE 状态。视觉 Patch Embedding、Attention、MLP、RoPE、Merger，以及文字 Embedding、Attention、MLP、Norm、MRoPE 和 Decoder Layer 在模型包 `layers/` 中独立实现，并通过固定组件槽位装配；每个层模块的 main 可对照 Transformers 前向。注意力 backend 仍由 Transformers 选择。Engine KV block 是调度层逻辑 reservation，并非实体 paged KV pool。
-
-## 架构
-
-API Server、Engine Core 和 Model Worker 分进程运行。API Server 通过 `network/` 提供 HTTP/SSE；Engine Core 负责请求生命周期、调度和 KV reservation；Worker 执行模型前向。模型专属 Runtime、Processor、Runner 和配置位于 `models/<model>/`。
-
-| 组件 | 位置 | 职责 |
-| --- | --- | --- |
-| Network | `network/` | FastAPI app、HTTP schema、路由与序列化 |
-| 共用 Processors | `processors/` | 跨模型的视频和 Live 处理能力 |
-| Engine | `engine/` | Scheduler、KV block、Worker、IPC 与启动配置 |
-| 模型插件 | `models/<model>/` | 模型输入、前向、Cache 和权重相关逻辑 |
-
-模型自己的 tokenizer、chat template、视觉前处理留在模型包中。共用 `processors/` 仅存放跨模型复用的处理功能。
-
-## 安装
-
-需要 Python 3.10+ 和与目标设备匹配的 PyTorch/CUDA。PyTorch wheel 应先按目标机器单独安装。只部署 Qwen3-VL 时：
-
-```bash
-conda activate inference
-python -m pip install -e "src/microformer[qwen3-vl-2b]"
+```text
+HTTP 请求 → api/ 路由与输入处理 → backends/<backend>.py → 模型推理运行时
 ```
 
-只部署 Mage-VL 时安装 `src/microformer[mage-vl]`；同一环境同时部署两者时安装两个 extra。每个模型依赖单独声明。推理默认使用 CUDA，仅当 CUDA 不可用时回退 CPU。
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| API | `api/` | FastAPI 生命周期、schema、路由、输入输出序列化 |
+| Backend | `backends/` | 只放具体运行时适配器；当前仅有 `tensorrt_llm.py` |
+| 模型包 | `models/<model>/` | Transformers 风格的配置、计算结构、模型组装和专属输入处理 |
 
-## 检查与启动
+单个模型目录保持扁平，只按需包含 `model.yml`、`configuration_<model>.py`、`modular_<model>.py`、`modeling_<model>.py`、`processing_<model>.py`、`README.md` 和 `example.py`。不创建模型私有的层、组件、运行时或配置子目录。原生支持的模型配置、计算模块与 Processor 可以直接复用 Transformers 实现；推理统一由 `model.yml` 声明的 TensorRT-LLM 后端执行，不提供 Transformers 推理回退。
 
-从仓库根目录运行：
+## 服务管理
+
+从仓库根目录执行：
 
 ```bash
 microformer list
 microformer validate --model qwen3-vl-2b
-microformer serve --model qwen3-vl-2b --host 0.0.0.0
+microformer serve --model qwen3-vl-2b --host 127.0.0.1 --port 8012
 ```
 
-`list` 显示自动发现的模型；`validate` 检查 manifest 和 YAML，不加载权重、不初始化 GPU；`serve` 加载并对外服务指定模型。`start` 仍是 `serve` 的命令别名。监听地址在各模型 `profiles/network.yml` 中配置。Qwen3-VL 默认 `127.0.0.1:8012`，Mage-VL 默认 `127.0.0.1:8001`；示例中的 `0.0.0.0` 允许受防火墙保护的远程客户端连接。
+`validate` 检查 manifest 与本地 checkpoint，不初始化 GPU。服务启动时创建单个 Processor 和对应的运行时，各请求复用它们。checkpoint 路径与后端选项来自对应模型根目录的 `model.yml`。
 
-FastAPI 服务本身不要求 API Key。需要 API Key 认证和接口权限控制时，通过独立的 MicroGateway 访问。服务默认监听本机地址；部署时请限制可访问来源。
+## 模型接入
 
-## Engine Client 示例
+1. 先阅读本地 `config.json`、权重键名和 Transformers 官方实现，确认模型拓扑、嵌套配置与输入处理。
+2. 在模型根目录维护标准模型文件。配置放入 `configuration_<model>.py`；计算组件和整体组装放入 `modeling_<model>.py`；采用 Modular Converter 时维护 `modular_<model>.py`；模型专属预处理放入 `processing_<model>.py`。
+3. 在 `model.yml` 中声明 TensorRT-LLM provider、运行参数和模型专属 Processor；Transformers 代码只作为模型结构或输入处理的复用来源，不作为推理后端。
+4. 用模型目录的 `example.py` 展示外部调用方如何调用该模型配置的运行时；API 对外保持统一的 OpenAI 兼容接口。
 
-模型依赖和本地 checkpoint 必须已准备好。模型专属的完整流式示例位于 `models/<model_name>/example.py`；Qwen3-VL 图文示例可从仓库根目录运行：
-
-```bash
-python src/microformer/models/qwen3_vl_2b/example.py
-```
-
-示例将仓库根目录的 `test.jpg` 发给模型，并逐段打印生成文本。模型 API 使用 OpenAI Chat Completions 兼容格式；工具调用是否可用以该模型的 manifest capability 为准，当前两个模型均未声明工具调用。
-
-## 接入新模型
-
-遵循仓库根目录的 [新模型接入流程](../../TUTORIAL.md)。模型目录顶层保留 `README.md`、`example.py`、`loader.py`、`modeling.py` 和 `runtime.py`；YAML 归档在 `profiles/`，模型依赖归档在 `requirements/`，专属模型能力实现放在 `architecture/`。运行组件和算子分别放在 `components/`、`layers/`。`scripts/client.py` 直接调用 FastAPI；层模块对齐入口在模型包 `layers/`；Test、Bench、Profile 脚本和分析报告按模型目录名放在 `tests/<model_name>/` 与 `analysis/<model_name>/`，模型实现说明放在 `src/microformer/models/<model_name>/README.md`，测试说明分别放在各模型的 `tests/<model_name>/README.md`。
-
-## 限制
-
-当前模型使用 Transformers Runtime；项目不宣称 vLLM 兼容，也未提供 Prefix Caching。功能 smoke、模块 Profile 和少量性能样本不构成数据集精度评估或生产 SLA。
+Qwen3-VL 和 Mage-VL 均通过 TensorRT-LLM PyTorch backend 推理。Mage-VL 的 TRT 模型适配层复用 checkpoint 中的 Transformers 视觉模型实现与 Processor，并使用 compressed-tensors AWQ 权重。安装 Mage-VL 所需可选依赖：`pip install -e "./src/microformer[mage-vl]"`。具体步骤见仓库根目录的 [TensorRT-LLM 接入与运行教程](../../TUTORIAL_TRT.md) 和 [模型接入教程](../../TUTORIAL.md)。

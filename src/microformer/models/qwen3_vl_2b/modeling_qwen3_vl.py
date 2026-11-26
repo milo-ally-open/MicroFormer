@@ -1,0 +1,41 @@
+"""Public model entry points backed by the local modular Qwen3-VL implementation."""
+
+from .modular_qwen3_vl import (
+    BaseModelOutputWithDeepstackFeatures,
+    Qwen3VLVisionMLP,
+    Qwen3VLVisionPatchEmbed,
+    Qwen3VLVisionRotaryEmbedding,
+    Qwen3VLVisionPatchMerger,
+    Qwen3VLVisionAttention,
+    Qwen3VLVisionBlock,
+    Qwen3VLTextRotaryEmbedding,
+    Qwen3VLTextAttention,
+    Qwen3VLTextDecoderLayer,
+    Qwen3VLModelOutputWithPast,
+    Qwen3VLPreTrainedModel,
+    Qwen3VLVisionModel,
+    Qwen3VLTextModel,
+    Qwen3VLModel,
+    Qwen3VLCausalLMOutputWithPast,
+    Qwen3VLForConditionalGeneration,
+)
+
+__all__ = [
+    "BaseModelOutputWithDeepstackFeatures",
+    "Qwen3VLVisionMLP",
+    "Qwen3VLVisionPatchEmbed",
+    "Qwen3VLVisionRotaryEmbedding",
+    "Qwen3VLVisionPatchMerger",
+    "Qwen3VLVisionAttention",
+    "Qwen3VLVisionBlock",
+    "Qwen3VLTextRotaryEmbedding",
+    "Qwen3VLTextAttention",
+    "Qwen3VLTextDecoderLayer",
+    "Qwen3VLModelOutputWithPast",
+    "Qwen3VLPreTrainedModel",
+    "Qwen3VLVisionModel",
+    "Qwen3VLTextModel",
+    "Qwen3VLModel",
+    "Qwen3VLCausalLMOutputWithPast",
+    "Qwen3VLForConditionalGeneration",
+]

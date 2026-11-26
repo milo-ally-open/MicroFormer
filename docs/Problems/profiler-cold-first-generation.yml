@@ -1,0 +1,15 @@
+problem: "Profiler captured the cold first generation instead of steady-state inference"
+expected: "Trace excludes checkpoint loading and first-call initialization and records one warmed image generation"
+actual: "Checkpoint loading was already outside the profiler, but no warm-up ran, so the trace included the first cold generation"
+repro: "Run each tests/{qwen3_vl_2b,mage_vl_4b}/{transformer_profile,tensorrt_profile}.py with default test.jpg"
+baseline: "HEAD 1838a95; worktree dirty"
+environment: "WSL Ubuntu 24.04; conda trtllm-1.3.0; RTX 4060 Laptop GPU"
+attempts:
+  - hypothesis: "The profiler started before the first model generation, so lazy CUDA/kernel initialization and first-request setup dominated the trace; model weight loading itself occurred before profiling"
+    change: "Run one unprofiled image generation after model initialization, then profile exactly the next image generation in all four scripts"
+    check: "Ran Qwen and Mage Transformers and TRT-LLM profile scripts with image input; each returned generated text and exported a new trace"
+    result: "passed"
+    evidence: "Qwen traces: transformer-20261127-005845.pt.trace.json and tensorrtllm-20261127-010309-rank-0.pt.trace.json; Mage traces: transformer-20261127-010733.pt.trace.json and tensorrtllm-20261127-011211-rank-0.pt.trace.json"
+final: "resolved"
+final_check: "After one unprofiled warm-up, all four image profile runs completed and wrote traces; documentation now states that checkpoint loading and cold-start work are excluded"
+final_commit: null
