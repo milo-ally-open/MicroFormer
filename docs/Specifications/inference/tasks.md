@@ -142,8 +142,7 @@
 conda activate trtllm-1.3.0
 export CUDA_HOME=/usr/local/cuda-13.4
 export PYTHONPATH="$PWD/src"
-export HWLOC_COMPONENTS=-gl
-python -m microformer.launcher serve --model mage-vl-4b --host 127.0.0.1 --port 8013
+HWLOC_COMPONENTS=-gl python -m microformer.launcher serve --model mage-vl-4b --host 127.0.0.1 --port 8013
 ```
 
 | 检查 | 状态 | 证据 |

@@ -48,8 +48,7 @@ NVIDIA 的安装指南指定 CUDA Toolkit 13.4，并推荐 PyTorch 2.14.0 cu132�
 ```bash
 export CUDA_HOME=/usr/local/cuda-13.4
 export PYTHONPATH="$PWD/src"
-export HWLOC_COMPONENTS=-gl
-python -c "import torch, tensorrt_llm; print('torch:', torch.__version__, 'CUDA:', torch.version.cuda); print('TRT-LLM:', tensorrt_llm.__version__); print('GPU available:', torch.cuda.is_available()); print(torch.cuda.get_device_name(0))"
+HWLOC_COMPONENTS=-gl python -c "import torch, tensorrt_llm; print('torch:', torch.__version__, 'CUDA:', torch.version.cuda); print('TRT-LLM:', tensorrt_llm.__version__); print('GPU available:', torch.cuda.is_available()); print(torch.cuda.get_device_name(0))"
 ```
 
 

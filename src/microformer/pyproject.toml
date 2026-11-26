@@ -39,6 +39,12 @@ microformer = [
 version = { attr = "microformer.__version__" }
 
 [project.optional-dependencies]
-model-processor = ["transformers==5.5.4"]
-trtllm = ["tensorrt-llm"]
-mage-vl = ["transformers==5.5.4", "accelerate", "compressed-tensors"]
+trtllm = ["tensorrt-llm==1.3.0"]
+qwen3-vl-2b = [
+    "transformers==5.5.4",
+]
+mage-vl-4b = [
+    "transformers==5.5.4",
+    "accelerate==1.16.0",
+    "compressed-tensors==0.20.1",
+]

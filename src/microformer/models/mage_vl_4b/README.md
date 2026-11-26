@@ -20,16 +20,21 @@
 
 模型不生成 TensorRT engine 文件；这里运行的是 TensorRT-LLM PyTorch backend。checkpoint 原始 `config.json` 和 safetensors 不需要转换。TensorRT-LLM 1.3 不能直接解析此仓库的 `compressed-tensors` 量化元数据，因此 checkpoint 目录需带标准 `hf_quant_config.json`，声明等价的 AWQ W4A16 与 group size 128。Transformers 依赖固定为 5.5.4。
 
-## 本机运行
+## 环境配置与运行
 
-在仓库根目录、已安装 TensorRT-LLM 的 WSL 环境运行：
+推荐使用 Python 3.12，并在 CUDA 版 PyTorch 与 TensorRT-LLM 环境中，从仓库根目录安装 Mage-VL 依赖：
 
 ```bash
-export CUDA_HOME=/usr/local/cuda-13.4
-export PYTHONPATH="$PWD/src"
-export HWLOC_COMPONENTS=-gl
-python -m microformer.launcher validate --model mage-vl-4b
-python -m microformer.models.mage_vl_4b.example
+python -m pip install -e "src/microformer[trtllm,mage-vl-4b]"
+```
+
+该 extra 固定 Transformers 5.5.4、Accelerate 1.16.0 和 `compressed-tensors` 0.20.1；TensorRT-LLM 固定为 1.3.0。若 CUDA Toolkit 未处于系统默认路径，再按当前环境设置 `CUDA_HOME`。
+
+安装完成后，从仓库根目录运行：
+
+```bash
+HWLOC_COMPONENTS=-gl python -m microformer.launcher validate --model mage-vl-4b
+HWLOC_COMPONENTS=-gl python -m microformer.models.mage_vl_4b.example
 ```
 
 `example.py` 顶部可调整本地 checkpoint、生成长度、输入长度、KV cache 和图片路径。WSL 主存限制较小时，脚本会把 TRT-LLM 权重加载 worker 限为 1，以避免并发解包量化权重时耗尽主存。

@@ -8,6 +8,16 @@
 | TRT-LLM 策略 | 原生模型支持 |
 | 本地权重 | `model.yml` 中的 `model.path` |
 
+## 环境配置
+
+在已准备好 CUDA 版 PyTorch 的 Python 环境中，从仓库根目录安装 Qwen3-VL 与 TRT-LLM 依赖：
+
+```bash
+python -m pip install -e "src/microformer[trtllm,qwen3-vl-2b]"
+```
+
+`trtllm` 固定 TensorRT-LLM 1.3.0；`qwen3-vl-2b` 固定 Transformers 5.5.4。启动命令前缀中的 `HWLOC_COMPONENTS=-gl` 仅作用于该次进程，避免 MPI 探测加载不需要的 hwloc 组件。
+
 ## 标准模型文件
 
 - `configuration_qwen3_vl.py` 明确实现 Qwen3-VL 的视觉、文本和顶层配置类。
@@ -22,12 +32,12 @@ TensorRT-LLM 仍按 manifest 的 native 模式执行其内置 PyTorch 实现；�
 从仓库根目录运行外部调用示例：
 
 ```bash
-python -m microformer.models.qwen3_vl_2b.example
+HWLOC_COMPONENTS=-gl python -m microformer.models.qwen3_vl_2b.example
 ```
 
 启动 MicroFormer API：
 
 ```bash
-microformer validate --model qwen3-vl-2b
-microformer serve --model qwen3-vl-2b
+HWLOC_COMPONENTS=-gl microformer validate --model qwen3-vl-2b
+HWLOC_COMPONENTS=-gl microformer serve --model qwen3-vl-2b
 ```

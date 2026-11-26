@@ -13,18 +13,18 @@
 准备好目标后端依赖和本地模型 checkpoint。MicroFormer 不会下载模型；请确认 `model.yml` 中的 `model.path` 指向本地目录，且目录中存在 `config.json`。
 
 ```bash
-python -m pip install -e "src/microformer[model-processor]"
+python -m pip install -e "src/microformer[trtllm,qwen3-vl-2b]"
 microformer list
-microformer validate --model qwen3-vl-2b
-microformer serve --model qwen3-vl-2b --host 127.0.0.1 --port 8012
+HWLOC_COMPONENTS=-gl microformer validate --model qwen3-vl-2b
+HWLOC_COMPONENTS=-gl microformer serve --model qwen3-vl-2b --host 127.0.0.1 --port 8012
 ```
 
-Mage-VL 的模型适配和输入处理还需要 Transformers、Accelerate 与 `compressed-tensors`；推理由 TRT-LLM 执行：
+Mage-VL 的模型适配和输入处理需要额外依赖；推理由 TRT-LLM 执行：
 
 ```bash
-python -m pip install -e "src/microformer[mage-vl]"
-microformer validate --model mage-vl-4b
-microformer serve --model mage-vl-4b
+python -m pip install -e "src/microformer[trtllm,mage-vl-4b]"
+HWLOC_COMPONENTS=-gl microformer validate --model mage-vl-4b
+HWLOC_COMPONENTS=-gl microformer serve --model mage-vl-4b
 ```
 
 发送文本请求：

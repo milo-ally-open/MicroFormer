@@ -22,8 +22,8 @@ HTTP 请求 → api/ 路由与输入处理 → backends/<backend>.py → 模型�
 
 ```bash
 microformer list
-microformer validate --model qwen3-vl-2b
-microformer serve --model qwen3-vl-2b --host 127.0.0.1 --port 8012
+HWLOC_COMPONENTS=-gl microformer validate --model qwen3-vl-2b
+HWLOC_COMPONENTS=-gl microformer serve --model qwen3-vl-2b --host 127.0.0.1 --port 8012
 ```
 
 `validate` 检查 manifest 与本地 checkpoint，不初始化 GPU。服务启动时创建单个 Processor 和对应的运行时，各请求复用它们。checkpoint 路径与后端选项来自对应模型根目录的 `model.yml`。
@@ -35,4 +35,4 @@ microformer serve --model qwen3-vl-2b --host 127.0.0.1 --port 8012
 3. 在 `model.yml` 中声明 TensorRT-LLM provider、运行参数和模型专属 Processor；Transformers 代码只作为模型结构或输入处理的复用来源，不作为推理后端。
 4. 用模型目录的 `example.py` 展示外部调用方如何调用该模型配置的运行时；API 对外保持统一的 OpenAI 兼容接口。
 
-Qwen3-VL 和 Mage-VL 均通过 TensorRT-LLM PyTorch backend 推理。Mage-VL 的 TRT 模型适配层复用 checkpoint 中的 Transformers 视觉模型实现与 Processor，并使用 compressed-tensors AWQ 权重。安装 Mage-VL 所需可选依赖：`pip install -e "./src/microformer[mage-vl]"`。具体步骤见仓库根目录的 [TensorRT-LLM 接入与运行教程](../../TUTORIAL_TRT.md) 和 [模型接入教程](../../TUTORIAL.md)。
+Qwen3-VL 和 Mage-VL 均通过 TensorRT-LLM PyTorch backend 推理。Mage-VL 的 TRT 模型适配层复用 checkpoint 中的 Transformers 视觉模型实现与 Processor，并使用 compressed-tensors AWQ 权重。模型依赖分别通过 `qwen3-vl-2b` 和 `mage-vl-4b` extras 安装；可直接使用各模型 README 中包含 TRT-LLM 的完整命令。具体步骤见仓库根目录的 [TensorRT-LLM 接入与运行教程](../../TUTORIAL_TRT.md) 和 [模型接入教程](../../TUTORIAL.md)。

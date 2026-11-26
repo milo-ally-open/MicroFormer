@@ -1,12 +1,9 @@
 """Run a text-only or image-based smoke test with a local Qwen3-VL checkpoint."""
 
 # Run from the repository root after activating the TRT-LLM environment:
-# python -m microformer.models.qwen3_vl_2b.example
 # export CUDA_HOME=/usr/local/cuda-13.4
 # export PYTHONPATH="$PWD/src"
-# export HWLOC_COMPONENTS=-gl
-
-# python -m microformer.models.qwen3_vl_2b.example
+# HWLOC_COMPONENTS=-gl python -m microformer.models.qwen3_vl_2b.example
 
 from __future__ import annotations
 

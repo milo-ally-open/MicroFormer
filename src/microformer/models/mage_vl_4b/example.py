@@ -1,11 +1,10 @@
 """Call Mage-VL through TensorRT-LLM's PyTorch backend."""
 
 # Run from the repository root in the TensorRT-LLM environment:
-#   pip install -e "./src/microformer[mage-vl,trtllm]"
+#   pip install -e "./src/microformer[trtllm,mage-vl-4b]"
 #   export CUDA_HOME=/usr/local/cuda-13.4
 #   export PYTHONPATH="$PWD/src"
-#   export HWLOC_COMPONENTS=-gl
-#   python -m microformer.models.mage_vl_4b.example
+#   HWLOC_COMPONENTS=-gl python -m microformer.models.mage_vl_4b.example
 
 from __future__ import annotations
 
