@@ -33,7 +33,7 @@ python -m pip install -e "src/microformer[trtllm,mage-vl-4b]"
 安装完成后，从仓库根目录运行：
 
 ```bash
-HWLOC_COMPONENTS=-gl python -m microformer.launcher validate --model mage-vl-4b
+HWLOC_COMPONENTS=-gl microformer validate --model mage-vl-4b
 HWLOC_COMPONENTS=-gl python -m microformer.models.mage_vl_4b.example
 ```
 

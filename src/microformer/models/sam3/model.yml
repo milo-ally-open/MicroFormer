@@ -1,0 +1,31 @@
+alias: sam3
+display_name: SAM3 Image and Video
+generation: {}
+model:
+  repo_id: facebook/sam3
+  path: checkpoints/sam3
+  revision: local
+  quantization: fp16
+  trtllm_support: not_applicable
+backend:
+  name: tensorrt
+  artifact_dir: artifacts/sam3
+  programs:
+    sam3_detector: sam3_detector.pt2
+    sam3_tracker_step: sam3_tracker_step.pt2
+api:
+  kind: sam3
+  model_id: sam3
+  max_request_bytes: 536870912
+  streaming: false
+runtime:
+  image_size: 1008
+  dtype: float16
+  score_threshold: 0.5
+  mask_threshold: 0.5
+  semantic_threshold: 0.5
+  tracker_mask_threshold: 0.0
+  max_video_frames: 150
+processor_factory: microformer.models.sam3.processing_sam3:Sam3ProcessorBundle
+processor_options:
+  image_size: 1008

@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 了解项目并启动服务 | [根 README](../README.md) | 项目边界、已登记模型、安装、启动和文档入口 |
 | 配置 TRT-LLM 并运行模型 | [TensorRT-LLM 接入与运行教程](../TUTORIAL_TRT.md) | 环境准备、模型 YAML、Python 示例、API 服务和 profile |
+| 使用 SAM3 图像/视频接口 | [SAM3 模型包 README](../src/microformer/models/sam3/README.md) | AOT 构建、本地示例、SAM3 API 和 profile |
 | 从 Hugging Face 接入一个新模型 | [新模型接入流程](../TUTORIAL.md) | 固定 revision、下载快照、模型包目录、依赖、配置、TensorRT-LLM Backend 及模型验收 |
 | 直接运行 Python 推理 API | [Inference README](../src/microformer/README.md) | FastAPI、模型插件、安装和服务端用法 |
 | 查看当前 CI/CD 和 Runner 边界 | [CI/CD 架构与操作说明](Operations/CI_CD_Runner_Architecture_Plan.md) | Python CPU 校验、GitHub Release 制品、手动 GPU 验收及未来共享 Runner 边界 |
@@ -19,7 +20,7 @@
 
 | 子系统 | 设计文档 | 适用范围 |
 | --- | --- | --- |
-| Inference | [当前 TRT-LLM 接入与运行说明](../TUTORIAL_TRT.md)、[历史实现提案](Specifications/inference/proposal.md)、[历史技术设计](Specifications/inference/design.md)、[接口规格](Specifications/inference/spec.md)、[实施记录](Specifications/inference/tasks.md) | 当前项目由 API、TensorRT-LLM backend 和模型包三层组成；历史规格记录旧 Engine/Processors 路径与当时验收，不作为当前实现要求 |
+| Inference | [当前 TRT-LLM 接入与运行说明](../TUTORIAL_TRT.md)、[历史实现提案](Specifications/inference/proposal.md)、[历史技术设计](Specifications/inference/design.md)、[接口规格](Specifications/inference/spec.md)、[实施记录](Specifications/inference/tasks.md) | 当前项目由 API、模型专属推理后端和模型包组成；历史规格记录旧 Engine/Processors 路径与当时验收，不作为当前实现要求 |
 
 这些规格包含历史方案和阶段性验收记录。它们解释决策与当时的验证结果，不自动代表当前实现；涉及端口、字段、能力和限制时，先核对当前代码与 YAML。历史测试结果应保留其模型 revision、硬件、配置和采集日期，不要当作当前性能承诺。
 

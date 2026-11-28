@@ -51,10 +51,32 @@ def _validate(alias: str, manifest_path: Path, manifest: dict[str, Any]) -> str:
     if not (model_path / "config.json").is_file():
         raise FileNotFoundError(f"Local config.json was not found: {model_path}")
     backend_name = manifest["backend"].get("name")
+    if backend_name == "tensorrt":
+        artifact_value = str(manifest["backend"].get("artifact_dir", "")).strip()
+        programs = manifest["backend"].get("programs", {})
+        if not artifact_value or not isinstance(programs, dict) or not programs:
+            raise ValueError(f"{alias} must declare backend.artifact_dir and backend.programs")
+        artifact_dir = Path(artifact_value).expanduser()
+        if not artifact_dir.is_absolute():
+            artifact_dir = ROOT / artifact_dir
+        build_manifest = artifact_dir / "manifest.json"
+        if not build_manifest.is_file():
+            raise FileNotFoundError(
+                f"{alias}: TensorRT AOT manifest is missing at {build_manifest}; "
+                "run python scripts/build_sam3.py first"
+            )
+        import json
+        build_data = json.loads(build_manifest.read_text(encoding="utf-8"))
+        if build_data.get("full_compilation_required") is not True:
+            raise ValueError(f"{alias}: AOT manifest does not certify strict TensorRT compilation")
+        missing = [name for name in programs.values() if not (artifact_dir / str(name)).is_file()]
+        if missing:
+            raise FileNotFoundError(f"{alias}: missing TensorRT AOT program(s): {', '.join(map(str, missing))}")
+        return f"{alias}: valid local checkpoint and strict TensorRT AOT artifacts"
     if backend_name != "tensorrt_llm":
         raise ValueError(
             f"{alias} declares unsupported backend.name={backend_name!r}; "
-            "MicroFormer currently supports only 'tensorrt_llm'."
+            "supported backends are 'tensorrt_llm' and 'tensorrt'."
         )
     support = manifest["model"].get("trtllm_support")
     model_module = str(manifest["backend"].get("model_module", "")).strip()
@@ -82,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "list":
             for alias, (_, manifest) in models.items():
                 backend_name = manifest["backend"].get("name", "unknown")
-                support = manifest["model"].get("trtllm_support", "checkpoint")
+                support = manifest["model"].get("trtllm_support", "n/a")
                 print(f"{alias}\t{manifest['display_name']}\t{backend_name}\t{support}")
             return 0
         if args.model not in models:

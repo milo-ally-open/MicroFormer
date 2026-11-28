@@ -9,13 +9,13 @@
 项目按三层组织：
 
 ```text
-调用方 → api/ → backends/tensorrt_llm.py → TensorRT-LLM LLM API / PyTorch runtime
-                         ↑
-                   models/<model>/
+调用方 → api/ → model.yml 选择的 backend → 推理运行时
+                    ↑                         │
+              models/<model>/        本教程：TensorRT-LLM PyTorch backend
 ```
 
 - **API 层**处理 HTTP/OpenAI 风格请求、校验、错误响应和流式输出。
-- **Backend 层**负责 TensorRT-LLM 生命周期、请求参数转换、流式增量映射和清理；当前只支持 TensorRT-LLM。
+- **Backend 层**负责具体运行时生命周期、请求参数转换、流式增量映射和清理；本教程聚焦 TensorRT-LLM PyTorch backend。
 - **模型包**按 Transformers 的习惯组织配置、模型计算/组装和模型专属输入处理。模型包不另写调度器、批处理器或 KV cache 管理器。
 
 当前使用 TRT-LLM 的 PyTorch backend，不会在首次启动时构建序列化 TensorRT `.engine` 文件。调度、批处理和 KV cache 由 TRT-LLM 管理；本地模型实现只在 TRT-LLM 原生支持不足时提供必要的兼容实现。
@@ -26,7 +26,7 @@
 src/microformer/
 ├── api/                         # FastAPI、请求契约和序列化
 ├── backends/
-│   └── tensorrt_llm.py           # 唯一推理后端
+│   └── tensorrt_llm.py           # 本教程说明的 TensorRT-LLM 后端
 └── models/
     └── <model_package>/
         ├── model.yml

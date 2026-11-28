@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "microformer"
 dynamic = ["version"]
-description = "MicroFormer inference API with a TensorRT-LLM runtime backend"
+description = "MicroFormer inference APIs with TensorRT and TensorRT-LLM runtime backends"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -47,4 +47,10 @@ mage-vl-4b = [
     "transformers==5.5.4",
     "accelerate==1.16.0",
     "compressed-tensors==0.20.1",
+]
+sam3-tensorrt = [
+    "transformers==5.5.4",
+    "torch-tensorrt==2.14.0",
+    "tensorrt-cu13==11.1.0.106",
+    "av>=12.0",
 ]

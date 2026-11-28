@@ -3,7 +3,7 @@
 ## 架构
 
 ```text
-调用方 ──HTTP/SSE──> API ──> TensorRT-LLM Backend ──> TRT-LLM PyTorch runtime
+调用方 ──HTTP/SSE──> API ──> 模型配置的推理后端 ──> TRT-LLM 或 Torch-TensorRT runtime
 ```
 
 模型包扁平地采用 Transformers 风格组织。模型配置、计算组件与组装、可选 modular 源文件、专属输入处理分别位于 `configuration_<model>.py`、`modeling_<model>.py`、可选的 `modular_<model>.py` 和 `processing_<model>.py`。不在单个模型下创建 layers、components、architecture、profiles、runtime 或 loader 等子目录。
@@ -45,4 +45,5 @@ TensorRT-LLM 的安装方式和版本必须与目标 GPU、CUDA、驱动及 Pyth
 - [Qwen3-VL-2B 模型包](src/microformer/models/qwen3_vl_2b/README.md)
 - [Mage-VL-4B 模型包](src/microformer/models/mage_vl_4b/README.md)
 - [服务与 API 说明](src/microformer/README.md)
+- [SAM3 图像与视频模型包及 API](src/microformer/models/sam3/README.md)
 - [文档索引](docs/README.md)

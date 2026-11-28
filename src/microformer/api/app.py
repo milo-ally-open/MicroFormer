@@ -3,14 +3,25 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Sequence
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.middleware.cors import CORSMiddleware as StarletteCORSMiddleware
 
 from microformer.api import chat_completions
 from microformer.api.errors import InferenceError
 from microformer.api.schemas import HealthResponse, ModelListResponse
+
+
+class LocalDemoCORSMiddleware(StarletteCORSMiddleware):
+    def __init__(self, app: Any) -> None:
+        super().__init__(
+            app,
+            allow_origin_regex=r"^(null|https?://(localhost|127\.0\.0\.1)(:\d+)?)$",
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
 
 class RequestBodyLimitMiddleware:
@@ -84,14 +95,22 @@ def create_app(
     max_request_bytes: int = 16 * 1024 * 1024,
     streaming_enabled: bool = True,
     title: str | None = None,
+    additional_routers: Sequence[APIRouter] = (),
+    runtime: Any | None = None,
+    include_chat_completions: bool = True,
+    max_video_frames: int = 50,
 ) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(app: FastAPI):
         try:
             processor.start()
             backend.start()
             yield
         finally:
+            video_sessions = getattr(app.state, "sam3_video_sessions", None)
+            if video_sessions is not None:
+                video_sessions.sessions.clear()
+            app.state.live_sessions = 0
             try:
                 backend.close()
             finally:
@@ -104,7 +123,12 @@ def create_app(
     app.state.revision = revision
     app.state.quantization = quantization
     app.state.streaming_enabled = streaming_enabled
-    app.add_middleware(RequestBodyLimitMiddleware, limit_bytes=max_request_bytes)
+    app.state.runtime = runtime
+    app.state.max_request_bytes = max_request_bytes
+    app.state.max_video_frames = max_video_frames
+    app.add_middleware(LocalDemoCORSMiddleware)
+    # Disabled for the local SAM3 demo; the upload handlers report their own errors.
+    # app.add_middleware(RequestBodyLimitMiddleware, limit_bytes=max_request_bytes)
 
     @app.get("/health", response_model=HealthResponse)
     def health(request: Request) -> dict[str, Any]:
@@ -114,7 +138,7 @@ def create_app(
             "model": request.app.state.model_id,
             "revision": request.app.state.revision,
             "quantization": request.app.state.quantization,
-            "live_sessions": 0,
+            "live_sessions": int(getattr(request.app.state, "live_sessions", 0)),
         }
 
     @app.get("/v1/models", response_model=ModelListResponse)
@@ -128,5 +152,8 @@ def create_app(
     async def inference_error_handler(_: Request, exc: InferenceError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
-    app.include_router(chat_completions.router)
+    if include_chat_completions:
+        app.include_router(chat_completions.router)
+    for router in additional_routers:
+        app.include_router(router)
     return app

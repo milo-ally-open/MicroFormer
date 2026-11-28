@@ -61,3 +61,8 @@ HWLOC_COMPONENTS=-gl python -c "import torch, tensorrt_llm; print('torch:', torc
 - [TensorRT-LLM 1.3.0 PyPI 包元数据](https://pypi.org/pypi/tensorrt_llm/1.3.0/json)
 
 - [CUDA 13.4 Linux 安装指南](https://docs.nvidia.com/cuda/archive/13.4.2/cuda-installation-guide-linux/index.html)
+
+| 统计口径        | Transformers | TensorRT | 对比结果                  |
+| --------------- | ------------ | -------- | ------------------------- |
+| 前向计时        | 661 ms       | 457 ms   | TensorRT 约快 **1.45 倍** |
+| 最新 trace 区间 | 455.5 ms     | 346.9 ms | TensorRT 约快 **1.31 倍** |
