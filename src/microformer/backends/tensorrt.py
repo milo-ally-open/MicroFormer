@@ -47,7 +47,7 @@ class TensorRTBackend:
         manifest_path = self.artifact_dir / "manifest.json"
         if not manifest_path.is_file():
             raise TensorRTBackendError(
-                f"TensorRT AOT manifest is missing: {manifest_path}. Build the model with scripts/build_sam3.py first."
+                f"TensorRT AOT manifest is missing: {manifest_path}. Build the configured model artifacts first."
             )
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest.get("full_compilation_required") is not True:
@@ -57,7 +57,7 @@ class TensorRTBackend:
             import torch_tensorrt  # noqa: F401 - registers Torch-TensorRT program operators
         except ImportError as exc:
             raise TensorRTBackendError(
-                "The Torch-TensorRT runtime is required. Install the sam3-tensorrt optional dependencies."
+                "The Torch-TensorRT runtime and TensorRT libraries are required for this backend."
             ) from exc
         if not torch.cuda.is_available():
             raise TensorRTBackendError("The configured TensorRT backend requires a CUDA device.")

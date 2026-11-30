@@ -1,8 +1,9 @@
-"""FastAPI surface over a single inference backend."""
+"""FastAPI surface over a processor, named inference backends, and a runtime."""
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from collections.abc import Mapping
 from typing import Any, Sequence
 
 from fastapi import APIRouter, FastAPI, Request
@@ -97,27 +98,51 @@ def create_app(
     title: str | None = None,
     additional_routers: Sequence[APIRouter] = (),
     runtime: Any | None = None,
+    backends: Mapping[str, Any] | None = None,
     include_chat_completions: bool = True,
     max_video_frames: int = 50,
 ) -> FastAPI:
+    backend_map = dict(backends or {"default": backend})
+    if not backend_map:
+        raise ValueError("At least one inference backend must be configured.")
+    if backend not in backend_map.values():
+        backend_map.setdefault("default", backend)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        started_backends: list[Any] = []
         try:
             processor.start()
-            backend.start()
+            seen: set[int] = set()
+            for configured_backend in backend_map.values():
+                if id(configured_backend) in seen:
+                    continue
+                seen.add(id(configured_backend))
+                configured_backend.start()
+                started_backends.append(configured_backend)
+            start_runtime = getattr(runtime, "start", None)
+            if callable(start_runtime):
+                start_runtime()
             yield
         finally:
             video_sessions = getattr(app.state, "sam3_video_sessions", None)
             if video_sessions is not None:
                 video_sessions.sessions.clear()
             app.state.live_sessions = 0
+            close_runtime = getattr(runtime, "close", None)
             try:
-                backend.close()
+                if callable(close_runtime):
+                    close_runtime()
             finally:
-                processor.close()
+                try:
+                    for configured_backend in reversed(started_backends):
+                        configured_backend.close()
+                finally:
+                    processor.close()
 
     app = FastAPI(title=title or f"{model_id} API", version="0.1.0", lifespan=lifespan)
     app.state.backend = backend
+    app.state.backends = backend_map
     app.state.processor = processor
     app.state.model_id = model_id
     app.state.revision = revision
@@ -127,14 +152,19 @@ def create_app(
     app.state.max_request_bytes = max_request_bytes
     app.state.max_video_frames = max_video_frames
     app.add_middleware(LocalDemoCORSMiddleware)
-    # Disabled for the local SAM3 demo; the upload handlers report their own errors.
+    # Keep disabled for upload APIs to avoid buffering entire multipart bodies.
     # app.add_middleware(RequestBodyLimitMiddleware, limit_bytes=max_request_bytes)
 
     @app.get("/health", response_model=HealthResponse)
     def health(request: Request) -> dict[str, Any]:
+        backend_status = {
+            name: "ready" if getattr(configured_backend, "is_started", False) else "starting"
+            for name, configured_backend in request.app.state.backends.items()
+        }
         return {
-            "status": "ok" if request.app.state.backend.is_started else "starting",
+            "status": "ok" if all(value == "ready" for value in backend_status.values()) else "starting",
             "backend": getattr(request.app.state.backend, "backend_name", "tensorrt_llm"),
+            "backends": backend_status,
             "model": request.app.state.model_id,
             "revision": request.app.state.revision,
             "quantization": request.app.state.quantization,

@@ -102,6 +102,7 @@ class ChatCompletionChunk(APIModel):
 class HealthResponse(APIModel):
     status: Literal["ok", "starting"]
     backend: str
+    backends: dict[str, str] = Field(default_factory=dict)
     model: str
     revision: str
     quantization: str = "none"

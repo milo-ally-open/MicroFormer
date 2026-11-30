@@ -13,11 +13,6 @@ backend:
   programs:
     sam3_detector: sam3_detector.pt2
     sam3_tracker_step: sam3_tracker_step.pt2
-api:
-  kind: sam3
-  model_id: sam3
-  max_request_bytes: 536870912
-  streaming: false
 runtime:
   image_size: 1008
   dtype: float16
@@ -29,3 +24,20 @@ runtime:
 processor_factory: microformer.models.sam3.processing_sam3:Sam3ProcessorBundle
 processor_options:
   image_size: 1008
+runtime_factory: microformer.models.sam3.modeling_sam3:Sam3TensorRTRuntime
+runtime_factory_args:
+  backend: $backend
+  processor: $processor
+  score_threshold: $runtime_options.score_threshold
+  mask_threshold: $runtime_options.mask_threshold
+  semantic_threshold: $runtime_options.semantic_threshold
+  tracker_mask_threshold: $runtime_options.tracker_mask_threshold
+api:
+  kind: sam3
+  model_id: sam3
+  max_request_bytes: 536870912
+  streaming: false
+  include_chat_completions: false
+  max_video_frames: 150
+  routers:
+    - microformer.api.annotation:router

@@ -15,8 +15,10 @@ from typing import Any
 import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(tags=["Annotation"])
+image_perception_router = APIRouter(tags=["Image Perception"])
 
 
 # Request parsing, validation, serialization, and video-session helpers.
@@ -303,6 +305,63 @@ class _VideoSessionStore:
 
 # HTTP routes are grouped below, with image endpoints followed by video endpoints.
 # Image annotation routes
+@image_perception_router.post("/v1/image/pcs")
+async def wevis_image_pcs(
+    request: Request,
+    image: UploadFile = File(...),
+    text: str = Form(...),
+    task: str = Form("segmentation"),
+    mask_threshold: float = Form(0.5),
+    model: str | None = Form(default=None),
+) -> dict[str, Any]:
+    """Run WeVisOne text-conditioned detection or segmentation in the image API."""
+    if model not in {None, request.app.state.model_id}:
+        raise HTTPException(status_code=400, detail=f"Unknown model: {model}")
+    if not text.strip():
+        raise HTTPException(status_code=422, detail="text must not be empty.")
+    source = _image(await _read_upload(image, request))
+    runtime = request.app.state.runtime
+    mask_threshold = _threshold(mask_threshold, "mask_threshold", 0.5)
+    try:
+        result = await run_in_threadpool(
+            runtime.predict,
+            source,
+            task=task,
+            query=text,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Image perception failed.") from exc
+
+    width, height = source.size
+    instances = []
+    for index, box in enumerate(result.boxes):
+        instance: dict[str, Any] = {
+            "score": None,
+            "box_xyxy": [
+                float(box[0] * width),
+                float(box[1] * height),
+                float(box[2] * width),
+                float(box[3] * height),
+            ],
+            "bbox_xyxy_normalized": [float(value) for value in box],
+        }
+        if index < len(result.masks):
+            mask = np.asarray(result.masks[index]) >= mask_threshold
+            instance["mask"] = _encode_mask(mask)
+        instances.append(instance)
+    return {
+        "model": request.app.state.model_id,
+        "image_size": {"width": width, "height": height},
+        "text": text,
+        "parameters": {"task": task, "mask_threshold": mask_threshold},
+        "instances": instances,
+        "response": result.response,
+        "latency_s": result.latency_s,
+    }
+
+
 @router.post("/v1/image/pcs")
 async def image_pcs(
     request: Request,

@@ -1,0 +1,64 @@
+alias: wevisone-vl-2b
+display_name: WeVisOne-VL-2B
+model:
+  repo_id: tencent/WeVisOne-VL-2B
+  revision: fcf8c8ca7fa481b514005ef591c8b72bed39618a
+  path: checkpoints/wevisone-vl-2b
+  quantization: none
+  trtllm_support: native
+primary_backend: vlm
+backends:
+  vlm:
+    name: tensorrt_llm
+    model_module: microformer.models.qwen3_vl_2b.modeling_qwen3_vl
+    environment:
+      TRTLLM_SKIP_KV_CACHE_ESTIMATION: "1"
+      HWLOC_COMPONENTS: "-gl"
+    options:
+      max_batch_size: 1
+      max_input_len: 768
+      max_seq_len: 1536
+      max_num_tokens: 768
+      kv_cache_config:
+        enable_block_reuse: false
+        max_tokens: 1536
+  pixel_decoder:
+    name: tensorrt
+    artifact_dir: artifacts/wevisone_vl_2b
+    programs:
+      mask_decoder: wevisone_mask_decoder.pt2
+    device: cuda:0
+generation:
+  max_new_tokens: 256
+  temperature: 0.0
+  top_p: 0.8
+  top_k: 20
+  repetition_penalty: 1.0
+  skip_special_tokens: false
+  stop:
+    - <|im_end|>
+api:
+  model_id: wevisone-vl-2b
+  streaming: true
+  include_chat_completions: true
+  max_request_bytes: 67108864
+  routers:
+    - microformer.api.annotation:image_perception_router
+processor_factory: microformer.models.wevisone_vl_2b.processing_wevisone_vl:WeVisOneProcessor
+processor_options:
+  min_pixels: 200704
+  max_pixels: 200704
+runtime_factory: microformer.models.wevisone_vl_2b.modeling_wevisone_vl:WeVisOneTensorRTRuntime
+runtime_factory_args:
+  backends: $backends
+  processor: $processor
+  model_path: $model_path
+  runtime_options: $runtime_options
+runtime_options:
+  feature_device: cpu
+  feature_dtype: bfloat16
+  feature_threads: 4
+  feature_grid: 28
+  max_objects: 4
+  decoder_program: mask_decoder
+  max_new_tokens: 256

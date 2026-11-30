@@ -41,6 +41,8 @@ class TensorRTLLMBackend:
             "stop",
             "seed",
             "num_beams",
+            "skip_special_tokens",
+            "detokenize",
         }
     )
 

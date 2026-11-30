@@ -54,3 +54,10 @@ sam3-tensorrt = [
     "tensorrt-cu13==11.1.0.106",
     "av>=12.0",
 ]
+wevisone-vl = [
+    "numpy>=1.26",
+    "transformers==5.5.4",
+    "accelerate==1.16.0",
+    "torch-tensorrt==2.14.0",
+    "tensorrt-cu13==11.1.0.106",
+]
